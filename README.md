@@ -56,6 +56,30 @@ Scope to specific repos instead of the whole org:
 repowatch axxess-triaxis --repos GALL-e-LEO CopperNick-Vision
 ```
 
+### As a CI/CD gate
+
+By default RepoWatch only reports and exits 0. With `--fail-on` it exits 1 when the
+report has findings for the rules you name, so a workflow step fails:
+
+```bash
+repowatch axxess-triaxis --repos my-service --fail-on dependabot:high,pii,untested_deploys
+```
+
+| Rule | Fails when |
+|---|---|
+| `dependabot[:low\|medium\|high\|critical]` | an open alert is at or above that severity (any severity without one) |
+| `pii` | a PII candidate is not on an obviously benign path (tests, fixtures, docs) |
+| `untested_deploys` | a recent commit has no passing check run named like Playwright, Vitest or pytest |
+| `stale_prs` | a PR has been open more than 10 days |
+| `conflict_merges` | a merge commit still carries a `Conflicts:` marker |
+| `sprawl` | there are near-duplicate repo names, or more active repos than the threshold |
+
+A check that could not run (for example, no permission to read Dependabot alerts) is
+reported as a warning but never fails the gate. In GitHub Actions, `gh` reads `GH_TOKEN`.
+Auditing other repos needs a token that can read them (the job's default `GITHUB_TOKEN`
+only covers its own repo), plus `security_events` for Dependabot alerts. Name test jobs
+so `playwright`, `vitest` or `pytest` appears in the check-run name.
+
 ### As a Claude Code plugin
 
 This repo is also a Claude Code plugin -- install it and run the audit as a
