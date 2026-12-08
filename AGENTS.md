@@ -24,7 +24,7 @@ python -m pytest -q
 
 ## CI
 
-`ci.yml` runs `python -m pytest -q` on pull requests; CodeQL on push.
+`ci.yml` runs `python -m pytest -q` on all pull requests and on pushes to `main`. `codeql.yml` runs CodeQL on pull requests and pushes to `main`, weekly, and on demand.
 
 ## Rules
 
