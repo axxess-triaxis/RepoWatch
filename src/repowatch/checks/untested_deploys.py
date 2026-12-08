@@ -1,12 +1,12 @@
 """Untested-code-on-deploy detection.
 
 Real signal: for recent commits on the default branch, checks whether any
-CI check-run for that commit references Playwright or Vitest by name (case-
-insensitive substring match on the check-run's `name`). A commit with zero
-matching check-runs is flagged -- either no CI ran at all, or it ran without
-the test suites this org actually relies on for UI/unit coverage (per this
-session's own established verification discipline: `pnpm run test`,
-Playwright for UI/routing/auth changes).
+CI check-run for that commit references Playwright, Vitest or pytest by name
+(case-insensitive substring match on the check-run's `name`). A commit with
+zero matching check-runs is flagged -- either no CI ran at all, or it ran
+without the test suites this org actually relies on: Vitest and Playwright in
+the TypeScript apps, pytest in the Python services. Name CI jobs so one of
+these words appears (e.g. a job called `pytest`).
 
 This is name-based, not outcome-based on purpose: a *failing* Playwright/
 Vitest run still proves the suite was invoked, which is a materially
@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 
 from ..github_client import gh_json
 
-TEST_MARKERS = ("playwright", "vitest")
+TEST_MARKERS = ("playwright", "vitest", "pytest")
 
 
 @dataclass

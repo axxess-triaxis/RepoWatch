@@ -2,7 +2,8 @@
   "name": "repowatch",
   "displayName": "RepoWatch",
   "version": "0.2.0",
-  "description": "Audit a GitHub org for the failure modes AI-assisted teams actually hit: open Dependabot alerts, untested deploys, stale PRs, unresolved-conflict merges, exposed PII, and repo sprawl.",
+  "description": "Audit a GitHub org for the failure modes AI-assisted teams actually hit: unreviewed vulnerabilities, untested deploys, stale PRs, unresolved-conflict merges, exposed PII, and repo sprawl.",
+  "icon": "./assets/repowatch-logo-512.png",
   "author": {
     "name": "Triaxis Ventures"
   },
