@@ -19,7 +19,7 @@ RepoWatch audits an organisation's repositories for the failure modes AI-assiste
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest -q
+PYTHONPATH=src python -m pytest -q   # the package lives under src/, as in CI
 ```
 
 ## CI
