@@ -24,7 +24,7 @@ RepoWatch audits a GitHub org for the failure modes AI-assisted teams actually h
 - PII slipped into a repository
 - a sprawl of near-duplicate projects nobody tracks any more
 
-RepoWatch checks every active, non-fork repo in an org, or only the repos you name, and produces a JSON report and a readable HTML dashboard. As a Claude plugin, Claude runs the audit and summarizes the real findings in the conversation.
+RepoWatch checks every active, non-fork repo in an org (up to the 200 most recently pushed), or only the repos you name, and produces a JSON report and a readable HTML dashboard. As a Claude plugin, Claude runs the audit and summarizes the real findings in the conversation.
 
 ## What it checks
 
@@ -77,7 +77,8 @@ This writes `repowatch_report.json` and `repowatch_report.html` (or `<out>.json`
 - **What it calls:** only the GitHub REST API (`api.github.com`), through your own `gh` CLI login. It uses the token `gh` already holds on your machine and never reads, prints or stores that token itself.
 - **What it reads:** repository metadata, the org's repo list, open PRs, recent commits and their check runs, Dependabot alerts, and the file tree and contents of up to 80 text files per repo for the PII scan. Everything is read-only; RepoWatch never writes to GitHub.
 - **What it writes:** two local report files, JSON and HTML. PII matches appear only as masked excerpts, such as `22********08`.
-- **What it doesn't do:** it sends no telemetry and no analytics, and nothing is sent to any server other than GitHub's API. It keeps no data beyond the report files you choose to keep.
+- **What it doesn't do:** it sends no telemetry and no analytics, and the RepoWatch code sends nothing to any server other than GitHub's API. It keeps no data beyond the report files you choose to keep.
+- **When Claude reads a report:** as a Claude plugin, the report's contents (repository names, PR titles, commit subjects, masked PII excerpts) become part of the conversation that Claude Code sends to its model provider, under that provider's data terms.
 
 ## Use as a CI/CD gate
 

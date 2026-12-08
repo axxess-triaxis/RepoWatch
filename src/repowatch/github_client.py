@@ -130,7 +130,7 @@ def _get(path: str, params: dict, timeout: int) -> tuple[object, str | None]:
         raise GhError(f"GET {path} failed: {detail} (HTTP {e.code})") from None
     except urllib.error.URLError as e:
         raise GhError(f"GET {path} failed: {e.reason}") from None
-    except (http.client.IncompleteRead, ConnectionError) as e:
+    except (http.client.IncompleteRead, ConnectionError, TimeoutError) as e:
         raise GhError(f"GET {path} failed: {e!r}") from None
     match = re.search(r'<([^>]+)>;\s*rel="next"', link)
     return (json.loads(body) if body.strip() else None), (match.group(1) if match else None)
@@ -149,7 +149,7 @@ def _read_with_retry(request: urllib.request.Request, timeout: int, attempts: in
                     response.read().decode("utf-8", errors="replace"),
                     response.headers.get("Link", ""),
                 )
-        except (http.client.IncompleteRead, ConnectionError):
+        except (http.client.IncompleteRead, ConnectionError, TimeoutError):
             if attempt == attempts - 1:
                 raise
 
@@ -173,11 +173,23 @@ def _rest_repo_list(owner: str, limit: int, timeout: int) -> list[dict]:
     except GhError as e:
         if "(HTTP 404)" not in str(e):
             raise
-        repos = _get_all(f"users/{owner}/repos", {"sort": "pushed"}, timeout, limit)
+        repos = _user_repo_list(owner, limit, timeout)
     return [
         {"name": r["name"], "isArchived": r.get("archived", False), "isFork": r.get("fork", False)}
         for r in repos
     ]
+
+
+def _user_repo_list(owner: str, limit: int, timeout: int) -> list[dict]:
+    """A personal account's repos. users/{owner}/repos lists only public repos, so when the token
+    belongs to that account, user/repos is used instead and includes its private repos."""
+    try:
+        login = (_get("user", {}, timeout)[0] or {}).get("login", "")
+    except GhError:
+        login = ""  # e.g. an installation token, which has no user
+    if login.lower() == owner.lower():
+        return _get_all("user/repos", {"affiliation": "owner", "sort": "pushed"}, timeout, limit)
+    return _get_all(f"users/{owner}/repos", {"sort": "pushed"}, timeout, limit)
 
 
 def _rest_pr_list(args: list[str], timeout: int) -> list[dict]:
@@ -191,11 +203,11 @@ def _rest_pr_list(args: list[str], timeout: int) -> list[dict]:
 
 
 def list_org_repos(org: str) -> list[str]:
-    """Real repo names for an org, non-archived, non-fork by default caller's choice."""
+    """Names of an org's active repos: not archived and not forks, from the 200 most recently pushed."""
     data = gh_json(
-        ["repo", "list", org, "--limit", "200", "--json", "name,isArchived"]
+        ["repo", "list", org, "--limit", "200", "--json", "name,isArchived,isFork"]
     )
-    return [r["name"] for r in data if not r.get("isArchived")]
+    return [r["name"] for r in data if not r.get("isArchived") and not r.get("isFork")]
 
 
 @dataclass(frozen=True)

@@ -71,7 +71,8 @@ def test_repo_list_maps_fields_and_falls_back_to_user_repos():
     not_found = urllib.error.HTTPError(
         "u", 404, "Not Found", {}, io.BytesIO(b'{"message": "Not Found"}')
     )
-    responses = [not_found, FakeResponse([{"name": "a", "archived": True, "fork": False}])]
+    responses = [not_found, FakeResponse({"login": "someone-else"}),
+                 FakeResponse([{"name": "a", "archived": True, "fork": False}])]
     with patch("urllib.request.urlopen", side_effect=responses):
         data = github_client.gh_json(
             ["repo", "list", "someone", "--limit", "200", "--json", "name,isArchived,isFork"]
@@ -116,3 +117,40 @@ def test_truncated_response_is_retried():
     responses = [http.client.IncompleteRead(b"partial", 10), FakeResponse({"ok": True})]
     with patch("urllib.request.urlopen", side_effect=responses):
         assert github_client.gh_json(["api", "repos/o/r"]) == {"ok": True}
+
+
+def test_repo_list_for_the_token_owner_includes_private_repos():
+    not_found = urllib.error.HTTPError(
+        "u", 404, "Not Found", {}, io.BytesIO(b'{"message": "Not Found"}')
+    )
+    seen = []
+
+    def urlopen(request, timeout):
+        seen.append(request.full_url)
+        if "/orgs/" in request.full_url:
+            raise not_found
+        if request.full_url.endswith("/user"):
+            return FakeResponse({"login": "Someone"})
+        return FakeResponse([{"name": "secret", "archived": False, "fork": False}])
+
+    with patch("urllib.request.urlopen", side_effect=urlopen):
+        data = github_client.gh_json(
+            ["repo", "list", "someone", "--limit", "200", "--json", "name,isArchived,isFork"]
+        )
+    assert data == [{"name": "secret", "isArchived": False, "isFork": False}]
+    assert "/user/repos?" in seen[-1] and "affiliation=owner" in seen[-1]
+
+
+def test_read_timeout_becomes_gh_error():
+    with patch("urllib.request.urlopen", side_effect=TimeoutError("timed out")):
+        with pytest.raises(github_client.GhError):
+            github_client.gh_json(["api", "repos/o/r"])
+
+
+def test_org_repo_list_skips_forks_and_archived(monkeypatch):
+    monkeypatch.setattr(github_client, "gh_json", lambda args: [
+        {"name": "keep", "isArchived": False, "isFork": False},
+        {"name": "old", "isArchived": True, "isFork": False},
+        {"name": "fork", "isArchived": False, "isFork": True},
+    ])
+    assert github_client.list_org_repos("o") == ["keep"]
