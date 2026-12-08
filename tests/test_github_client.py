@@ -191,3 +191,24 @@ def test_read_timeout_is_not_retried():
         with pytest.raises(github_client.GhError):
             github_client.gh_json(["api", "repos/o/r"])
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    ("message", "headers"),
+    [
+        ("API rate limit exceeded for user ID 1.", {}),
+        ("You have exceeded a secondary rate limit.", {}),
+        ("Forbidden", {"x-ratelimit-remaining": "0"}),
+    ],
+)
+def test_rate_limited_user_lookup_is_not_treated_as_installation_token(message, headers):
+    body = json.dumps({"message": message}).encode()
+    responses = [
+        urllib.error.HTTPError("u", 404, "x", {}, io.BytesIO(b'{"message": "x"}')),
+        urllib.error.HTTPError("u", 403, "x", headers, io.BytesIO(body)),
+    ]
+    with patch("urllib.request.urlopen", side_effect=responses):
+        with pytest.raises(github_client.GhError, match="rate limit"):
+            github_client.gh_json(
+                ["repo", "list", "someone", "--limit", "200", "--json", "name,isArchived,isFork"]
+            )
