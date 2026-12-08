@@ -9,11 +9,10 @@ RepoWatch audits an organisation's repositories for the failure modes AI-assiste
 ## Repository map
 
 - `src/repowatch/`: the checks and gate logic
-- `bin/`, `commands/`: CLI and command definitions
-- `.claude-plugin/`: Claude Code plugin manifest
-- `tests/`: `test_checks.py`, `test_gate.py`
-- `docs/`: findings, prompts, slides, submission
-- `bob_sessions/`: recorded hackathon sessions
+- `skills/repowatch/`, `scripts/repowatch.py`: the Claude Code skill and its stdlib launcher
+- `.claude-plugin/`: Claude Code plugin and marketplace manifests
+- `tests/`: `test_checks.py`, `test_gate.py`, `test_github_client.py`
+- `docs/`: the GitHub Pages site, findings, prompts, slides, submission (the recorded hackathon sessions are at the `hackathon-submission` tag)
 
 ## Commands
 

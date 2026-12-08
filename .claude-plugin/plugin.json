@@ -1,7 +1,7 @@
 {
   "name": "repowatch",
   "displayName": "RepoWatch",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Audit a GitHub org for the failure modes AI-assisted teams actually hit: unreviewed vulnerabilities, untested deploys, stale PRs, unresolved-conflict merges, exposed PII, and repo sprawl.",
   "icon": "./assets/repowatch-logo-512.png",
   "author": {
@@ -10,6 +10,5 @@
   "homepage": "https://github.com/axxess-triaxis/RepoWatch",
   "repository": "https://github.com/axxess-triaxis/RepoWatch",
   "license": "MIT",
-  "keywords": ["github", "governance", "security", "code-review", "ibm-bob-hackathon"],
-  "defaultEnabled": true
+  "keywords": ["github", "governance", "security", "dependabot", "code-review", "audit"]
 }
