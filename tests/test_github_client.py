@@ -154,3 +154,40 @@ def test_org_repo_list_skips_forks_and_archived(monkeypatch):
         {"name": "fork", "isArchived": False, "isFork": True},
     ])
     assert github_client.list_org_repos("o") == ["keep"]
+
+
+def test_user_lookup_outage_is_not_treated_as_public_only():
+    def http_error(code):
+        return urllib.error.HTTPError("u", code, "x", {}, io.BytesIO(b'{"message": "x"}'))
+
+    responses = [http_error(404), http_error(503)]
+    with patch("urllib.request.urlopen", side_effect=responses):
+        with pytest.raises(github_client.GhError):
+            github_client.gh_json(
+                ["repo", "list", "someone", "--limit", "200", "--json", "name,isArchived,isFork"]
+            )
+
+
+def test_installation_token_falls_back_to_public_repos():
+    def http_error(code):
+        return urllib.error.HTTPError("u", code, "x", {}, io.BytesIO(b'{"message": "x"}'))
+
+    responses = [http_error(404), http_error(403), FakeResponse([{"name": "pub", "archived": False, "fork": False}])]
+    with patch("urllib.request.urlopen", side_effect=responses):
+        data = github_client.gh_json(
+            ["repo", "list", "someone", "--limit", "200", "--json", "name,isArchived,isFork"]
+        )
+    assert data == [{"name": "pub", "isArchived": False, "isFork": False}]
+
+
+def test_read_timeout_is_not_retried():
+    calls = []
+
+    def urlopen(request, timeout):
+        calls.append(1)
+        raise TimeoutError("timed out")
+
+    with patch("urllib.request.urlopen", side_effect=urlopen):
+        with pytest.raises(github_client.GhError):
+            github_client.gh_json(["api", "repos/o/r"])
+    assert len(calls) == 1

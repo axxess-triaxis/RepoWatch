@@ -149,7 +149,7 @@ def _read_with_retry(request: urllib.request.Request, timeout: int, attempts: in
                     response.read().decode("utf-8", errors="replace"),
                     response.headers.get("Link", ""),
                 )
-        except (http.client.IncompleteRead, ConnectionError, TimeoutError):
+        except (http.client.IncompleteRead, ConnectionError):
             if attempt == attempts - 1:
                 raise
 
@@ -185,8 +185,11 @@ def _user_repo_list(owner: str, limit: int, timeout: int) -> list[dict]:
     belongs to that account, user/repos is used instead and includes its private repos."""
     try:
         login = (_get("user", {}, timeout)[0] or {}).get("login", "")
-    except GhError:
-        login = ""  # e.g. an installation token, which has no user
+    except GhError as e:
+        # An installation token has no user: GitHub answers 401 or 403. Any other failure is real.
+        if "(HTTP 401)" not in str(e) and "(HTTP 403)" not in str(e):
+            raise
+        login = ""
     if login.lower() == owner.lower():
         return _get_all("user/repos", {"affiliation": "owner", "sort": "pushed"}, timeout, limit)
     return _get_all(f"users/{owner}/repos", {"sort": "pushed"}, timeout, limit)
