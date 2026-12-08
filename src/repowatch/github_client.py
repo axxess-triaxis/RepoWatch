@@ -125,6 +125,10 @@ def _get(path: str, params: dict, timeout: int) -> tuple[object, str | None]:
             detail = json.loads(detail).get("message", detail)
         except ValueError:
             pass
+        # A rate-limited request can come back as 403 with a message that does not say so; the
+        # header always does. Name it, so callers that treat 403 as "no access" can tell them apart.
+        if e.headers is not None and e.headers.get("x-ratelimit-remaining") == "0" and "rate limit" not in detail.lower():
+            detail = f"{detail} (API rate limit exceeded)"
         # Same shape as gh's error text, so callers that branch on "403" or
         # "disabled for this repository" behave identically on both backends.
         raise GhError(f"GET {path} failed: {detail} (HTTP {e.code})") from None
@@ -186,9 +190,14 @@ def _user_repo_list(owner: str, limit: int, timeout: int) -> list[dict]:
     try:
         login = (_get("user", {}, timeout)[0] or {}).get("login", "")
     except GhError as e:
-        # An installation token has no user: GitHub answers 401 or 403. Any other failure is real.
-        if "(HTTP 401)" not in str(e) and "(HTTP 403)" not in str(e):
+        # An installation token has no user: GitHub answers 401 or 403. Any other failure is real,
+        # and so is a rate limit (403 or 429): falling back would quietly audit public repos only.
+        message = str(e)
+        if "(HTTP 401)" not in message and "(HTTP 403)" not in message:
             raise
+        if "rate limit" in message.lower():
+            raise
+
         login = ""
     if login.lower() == owner.lower():
         return _get_all("user/repos", {"affiliation": "owner", "sort": "pushed"}, timeout, limit)
